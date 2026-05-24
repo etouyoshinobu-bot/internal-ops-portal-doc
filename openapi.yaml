@@ -1,0 +1,1835 @@
+openapi: 3.0.3
+info:
+  title: Internal Portal API
+  version: 0.1.0
+  description: >
+    API contract for the current Laravel implementation. The frontend generates
+    TypeScript API types from this file with openapi-typescript.
+servers:
+  - url: http://127.0.0.1:8000/api
+
+paths:
+  /auth/test-users:
+    get:
+      summary: Active demo login users
+      responses:
+        "200":
+          description: Active users selectable on the login screen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /auth/login:
+    post:
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Logged-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /auth/change-password:
+    post:
+      summary: Change own password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChangeRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/Message"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /dashboard:
+    get:
+      summary: Dashboard metrics
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Dashboard metrics and alerts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+
+  /attendance:
+    get:
+      summary: Team attendance list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/Department"
+        - $ref: "#/components/parameters/AttendanceStatus"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Attendance rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/AttendanceRow"
+                  - $ref: "#/components/schemas/PaginatedResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /attendance/me:
+    get:
+      summary: Own attendance list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Own attendance rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /attendance/clock:
+    post:
+      summary: Clock in or out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceClockRequest"
+      responses:
+        "200":
+          description: Updated attendance row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRow"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /attendance/export:
+    get:
+      summary: Export team attendance CSV
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/Department"
+        - $ref: "#/components/parameters/AttendanceStatus"
+        - $ref: "#/components/parameters/Keyword"
+      responses:
+        "200":
+          $ref: "#/components/responses/Csv"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /attendance/requests:
+    get:
+      summary: Attendance request list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/Department"
+        - name: request_type
+          in: query
+          schema:
+            type: string
+            enum: [missing_clock_in, correction, overtime, leave]
+        - $ref: "#/components/parameters/ReviewStatus"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Attendance request rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create attendance request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceRequestInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /attendance/requests/{id}:
+    patch:
+      summary: Review attendance request
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceRequestReview"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /work-logs:
+    get:
+      summary: Team work logs
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/Department"
+        - $ref: "#/components/parameters/UserId"
+        - name: category
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Work log rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create work log
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkLogInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /work-logs/me:
+    get:
+      summary: Own work logs
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/UserId"
+        - name: category
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Own work log rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /work-logs/export:
+    get:
+      summary: Export team work logs CSV
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/Department"
+        - $ref: "#/components/parameters/UserId"
+        - name: category
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Keyword"
+      responses:
+        "200":
+          $ref: "#/components/responses/Csv"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /inventory:
+    get:
+      summary: Inventory list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/InventoryCategory"
+        - $ref: "#/components/parameters/InventoryLocation"
+        - $ref: "#/components/parameters/AlertOnly"
+        - $ref: "#/components/parameters/StockStatus"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Inventory rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /inventory/export:
+    get:
+      summary: Export inventory CSV
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/InventoryCategory"
+        - $ref: "#/components/parameters/InventoryLocation"
+        - $ref: "#/components/parameters/AlertOnly"
+        - $ref: "#/components/parameters/StockStatus"
+      responses:
+        "200":
+          $ref: "#/components/responses/Csv"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /inventory/items:
+    get:
+      summary: Inventory item master list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/InventoryCategory"
+        - $ref: "#/components/parameters/InventoryLocation"
+        - $ref: "#/components/parameters/AlertOnly"
+        - $ref: "#/components/parameters/StockStatus"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Inventory item rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create inventory item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryItemInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /inventory/items/{id}:
+    patch:
+      summary: Update inventory item
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryItemPatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /inventory/movements:
+    get:
+      summary: Inventory movement list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - name: item_id
+          in: query
+          schema:
+            type: integer
+        - name: movement_type
+          in: query
+          schema:
+            type: string
+            enum: [inbound, outbound, stocktake]
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Inventory movement rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Register inbound, outbound, or stocktake movement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryMovementInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /inventory/adjustments:
+    get:
+      summary: Inventory adjustment request list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/ReviewStatus"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Inventory adjustment rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create inventory adjustment request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryAdjustmentInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /inventory/adjustments/{id}:
+    patch:
+      summary: Review inventory adjustment request
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryAdjustmentReview"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /import/inventory:
+    post:
+      summary: Import inventory CSV
+      description: Route exists in the current source, but CSV import is outside the initial release acceptance scope.
+      deprecated: true
+      x-initial-release: false
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                actor_user_id:
+                  type: integer
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /users:
+    get:
+      summary: User list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Department"
+        - name: role
+          in: query
+          schema:
+            $ref: "#/components/schemas/Role"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, inactive]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Users. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /users/{id}:
+    patch:
+      summary: Update user role, permissions, or status
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserPatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /settings/options:
+    get:
+      summary: Active setting options for forms
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+      responses:
+        "200":
+          description: Calendar and active setting options
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /departments:
+    get:
+      summary: Department setting list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Department setting rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /departments/{id}:
+    patch:
+      summary: Update department
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentPatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /work-rules:
+    get:
+      summary: Work rule setting list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Work rule setting rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create work rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkRuleInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /work-rules/{id}:
+    patch:
+      summary: Update work rule
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkRulePatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /company-calendar:
+    get:
+      summary: Company calendar list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - name: day_type
+          in: query
+          schema:
+            $ref: "#/components/schemas/DayType"
+        - name: is_workday
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Company calendar rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create company calendar day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyCalendarInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /company-calendar/{id}:
+    patch:
+      summary: Update company calendar day
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyCalendarPatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /work-categories:
+    get:
+      summary: Work category setting list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Work category setting rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create work category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkCategoryInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /work-categories/{id}:
+    patch:
+      summary: Update work category
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkCategoryPatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /inventory/locations:
+    get:
+      summary: Inventory location setting list
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/IsActive"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Inventory location setting rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create inventory location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryLocationInput"
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /inventory/locations/{id}:
+    patch:
+      summary: Update inventory location
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryLocationPatch"
+      responses:
+        "200":
+          description: Updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /audit-logs:
+    get:
+      summary: Audit log search
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - name: log_actor_user_id
+          in: query
+          schema:
+            type: integer
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: target_type
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Keyword"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Audit log rows. Returns a paginated object when page or per_page is specified; otherwise returns an array.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  parameters:
+    ActorUserId:
+      name: actor_user_id
+      in: query
+      schema:
+        type: integer
+    UserId:
+      name: user_id
+      in: query
+      schema:
+        type: integer
+    DateFrom:
+      name: date_from
+      in: query
+      schema:
+        type: string
+        format: date
+    DateTo:
+      name: date_to
+      in: query
+      schema:
+        type: string
+        format: date
+    Department:
+      name: department
+      in: query
+      schema:
+        type: string
+    Keyword:
+      name: keyword
+      in: query
+      schema:
+        type: string
+    AttendanceStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [missing_clock, working, done, holiday_work, holiday_work_done, off]
+    ReviewStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [pending, approved, rejected]
+    InventoryCategory:
+      name: category
+      in: query
+      schema:
+        type: string
+    InventoryLocation:
+      name: location
+      in: query
+      schema:
+        type: string
+    AlertOnly:
+      name: alert_only
+      in: query
+      schema:
+        type: boolean
+    StockStatus:
+      name: stock_status
+      in: query
+      schema:
+        type: string
+        enum: [all, alert, normal, out]
+    IsActive:
+      name: is_active
+      in: query
+      schema:
+        type: boolean
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  responses:
+    Message:
+      description: Message response
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Message"
+    Forbidden:
+      description: Permission denied
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationError:
+      description: Validation or business rule error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Csv:
+      description: CSV download
+      content:
+        text/csv:
+          schema:
+            type: string
+            format: binary
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+    Message:
+      type: object
+      properties:
+        message:
+          type: string
+    PageMeta:
+      type: object
+      required: [current_page, per_page, total, last_page, from, to]
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+        from:
+          type: integer
+        to:
+          type: integer
+    PaginatedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: {}
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+
+    Role:
+      type: string
+      enum: [staff, inventory_staff, department_lead, inventory_lead, system_operator]
+    Permission:
+      type: string
+      enum:
+        - attendance.input
+        - worklog.input
+        - team.attendance.view
+        - team.worklog.view
+        - attendance.request.review
+        - inventory.view
+        - inventory.movement
+        - inventory.stocktake
+        - inventory.item.manage
+        - inventory.adjustment.request
+        - inventory.adjustment.review
+        - "*"
+    DayType:
+      type: string
+      enum: [regular, company_holiday, legal_holiday, prescribed_holiday, transfer_workday]
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    PasswordChangeRequest:
+      type: object
+      required: [user_id, current_password, new_password, new_password_confirmation]
+      properties:
+        user_id:
+          type: integer
+        current_password:
+          type: string
+        new_password:
+          type: string
+          minLength: 8
+        new_password_confirmation:
+          type: string
+
+    User:
+      type: object
+      required: [id, name, email, department, job_title, role, role_label, permissions, status]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        department:
+          type: string
+        job_title:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/Role"
+        role_label:
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+        status:
+          type: string
+          enum: [active, inactive]
+    UserInput:
+      type: object
+      required: [actor_user_id, name, email, department, role]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        department:
+          type: string
+        job_title:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/Role"
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+        temporary_password:
+          type: string
+          minLength: 8
+    UserPatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        department:
+          type: string
+        job_title:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/Role"
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+        status:
+          type: string
+          enum: [active, inactive]
+
+    DashboardResponse:
+      type: object
+      required: [today, metrics]
+      properties:
+        today:
+          type: string
+          format: date
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [label, value, subLabel, tone]
+            properties:
+              label:
+                type: string
+              value:
+                type: string
+              subLabel:
+                type: string
+              tone:
+                type: string
+                enum: [green, blue, amber, red, gray]
+
+    AttendanceClockRequest:
+      type: object
+      required: [user_id, type]
+      properties:
+        user_id:
+          type: integer
+        type:
+          type: string
+          enum: [in, out]
+    AttendanceRow:
+      type: object
+      required:
+        - id
+        - user_id
+        - name
+        - department
+        - work_date
+        - work_type
+        - work_type_label
+        - clock_in
+        - clock_out
+        - break_minutes
+        - attendance_hours
+        - work_log_hours
+        - difference_hours
+        - status
+        - status_label
+        - requires_work_log
+        - note
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        name:
+          type: string
+        department:
+          type: string
+        work_date:
+          type: string
+          format: date
+        work_type:
+          type: string
+        work_type_label:
+          type: string
+        clock_in:
+          type: string
+          nullable: true
+        clock_out:
+          type: string
+          nullable: true
+        break_minutes:
+          type: integer
+        attendance_hours:
+          type: number
+        work_log_hours:
+          type: number
+        difference_hours:
+          type: number
+        status:
+          type: string
+          enum: [missing_clock, working, done, holiday_work, holiday_work_done, off]
+        status_label:
+          type: string
+        requires_work_log:
+          type: boolean
+        note:
+          type: string
+          nullable: true
+    AttendanceRequest:
+      type: object
+      required:
+        - id
+        - user_id
+        - user_name
+        - department
+        - request_date
+        - request_type
+        - request_type_label
+        - requested_clock_in
+        - requested_clock_out
+        - status
+        - status_label
+        - reason
+        - reviewer_name
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        user_name:
+          type: string
+        department:
+          type: string
+        request_date:
+          type: string
+          format: date
+        request_type:
+          type: string
+        request_type_label:
+          type: string
+        requested_clock_in:
+          type: string
+          nullable: true
+        requested_clock_out:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        status_label:
+          type: string
+        reason:
+          type: string
+        reviewer_name:
+          type: string
+          nullable: true
+    AttendanceRequestInput:
+      type: object
+      required: [user_id, request_date, request_type, reason]
+      properties:
+        user_id:
+          type: integer
+        request_date:
+          type: string
+          format: date
+        request_type:
+          type: string
+          enum: [missing_clock_in, correction, overtime, leave]
+        requested_clock_in:
+          type: string
+          nullable: true
+          example: "09:00"
+        requested_clock_out:
+          type: string
+          nullable: true
+          example: "18:00"
+        reason:
+          type: string
+    AttendanceRequestReview:
+      type: object
+      required: [reviewer_user_id, status]
+      properties:
+        reviewer_user_id:
+          type: integer
+        status:
+          type: string
+          enum: [approved, rejected]
+        comment:
+          type: string
+          nullable: true
+
+    WorkLogInput:
+      type: object
+      required: [user_id, project, hours]
+      properties:
+        user_id:
+          type: integer
+        work_date:
+          type: string
+          format: date
+        project:
+          type: string
+        category:
+          type: string
+        category_id:
+          type: integer
+          nullable: true
+        hours:
+          type: number
+          minimum: 0.25
+          maximum: 24
+          multipleOf: 0.25
+        note:
+          type: string
+          nullable: true
+    WorkLog:
+      type: object
+      required: [id, user_id, user_name, department, work_date, project, category, hours, attendance_hours, difference_hours, note]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        user_name:
+          type: string
+        department:
+          type: string
+        work_date:
+          type: string
+          format: date
+        project:
+          type: string
+        category:
+          type: string
+        hours:
+          type: number
+        attendance_hours:
+          type: number
+        difference_hours:
+          type: number
+        note:
+          type: string
+
+    InventoryItemInput:
+      type: object
+      required: [actor_user_id, sku, name, category, stock_count, reorder_threshold, location, unit]
+      properties:
+        actor_user_id:
+          type: integer
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        stock_count:
+          type: integer
+          minimum: 0
+        reorder_threshold:
+          type: integer
+          minimum: 0
+        location:
+          type: string
+        unit:
+          type: string
+    InventoryItemPatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        stock_count:
+          type: integer
+          minimum: 0
+        reorder_threshold:
+          type: integer
+          minimum: 0
+        location:
+          type: string
+        unit:
+          type: string
+    InventoryItem:
+      type: object
+      required: [id, sku, name, category, stock_count, reorder_threshold, location, unit, alert, updated_at]
+      properties:
+        id:
+          type: integer
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        stock_count:
+          type: integer
+        reorder_threshold:
+          type: integer
+        location:
+          type: string
+        unit:
+          type: string
+        alert:
+          type: boolean
+        updated_at:
+          type: string
+    InventoryMovementInput:
+      type: object
+      required: [inventory_item_id, user_id, movement_type, quantity]
+      properties:
+        inventory_item_id:
+          type: integer
+        user_id:
+          type: integer
+        movement_type:
+          type: string
+          enum: [inbound, outbound, stocktake]
+        quantity:
+          type: integer
+          minimum: 0
+        note:
+          type: string
+          nullable: true
+    InventoryMovement:
+      type: object
+      required:
+        - id
+        - inventory_item_id
+        - sku
+        - item_name
+        - unit
+        - user_name
+        - movement_type
+        - movement_type_label
+        - quantity
+        - before_count
+        - after_count
+        - occurred_at
+        - note
+      properties:
+        id:
+          type: integer
+        inventory_item_id:
+          type: integer
+        sku:
+          type: string
+        item_name:
+          type: string
+        unit:
+          type: string
+        user_name:
+          type: string
+        movement_type:
+          type: string
+          enum: [inbound, outbound, stocktake]
+        movement_type_label:
+          type: string
+        quantity:
+          type: integer
+        before_count:
+          type: integer
+        after_count:
+          type: integer
+        occurred_at:
+          type: string
+        note:
+          type: string
+          nullable: true
+    InventoryAdjustmentInput:
+      type: object
+      required: [inventory_item_id, requester_user_id, requested_count, reason]
+      properties:
+        inventory_item_id:
+          type: integer
+        requester_user_id:
+          type: integer
+        requested_count:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+    InventoryAdjustment:
+      type: object
+      required:
+        - id
+        - inventory_item_id
+        - sku
+        - item_name
+        - unit
+        - requester_user_id
+        - requester_name
+        - reviewer_name
+        - current_count
+        - requested_count
+        - status
+        - status_label
+        - reason
+        - created_at
+      properties:
+        id:
+          type: integer
+        inventory_item_id:
+          type: integer
+        sku:
+          type: string
+        item_name:
+          type: string
+        unit:
+          type: string
+        requester_user_id:
+          type: integer
+        requester_name:
+          type: string
+        reviewer_name:
+          type: string
+          nullable: true
+        current_count:
+          type: integer
+        requested_count:
+          type: integer
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        status_label:
+          type: string
+        reason:
+          type: string
+        created_at:
+          type: string
+    InventoryAdjustmentReview:
+      type: object
+      required: [reviewer_user_id, status]
+      properties:
+        reviewer_user_id:
+          type: integer
+        status:
+          type: string
+          enum: [approved, rejected]
+    ImportResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+
+    DepartmentInput:
+      type: object
+      required: [actor_user_id, name]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        parent_id:
+          type: integer
+          nullable: true
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    DepartmentPatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        parent_id:
+          type: integer
+          nullable: true
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    Department:
+      type: object
+      required: [id, name, parent_id, sort_order, is_active]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        parent_id:
+          type: integer
+          nullable: true
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    WorkRuleInput:
+      type: object
+      required: [actor_user_id, name, start_time, end_time, break_minutes, scheduled_minutes]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        start_time:
+          type: string
+          example: "09:00"
+        end_time:
+          type: string
+          example: "18:00"
+        break_minutes:
+          type: integer
+        scheduled_minutes:
+          type: integer
+        is_active:
+          type: boolean
+    WorkRulePatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        start_time:
+          type: string
+          example: "09:00"
+        end_time:
+          type: string
+          example: "18:00"
+        break_minutes:
+          type: integer
+        scheduled_minutes:
+          type: integer
+        is_active:
+          type: boolean
+    WorkRule:
+      type: object
+      required: [id, name, start_time, end_time, break_minutes, scheduled_minutes, is_active]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        start_time:
+          type: string
+        end_time:
+          type: string
+        break_minutes:
+          type: integer
+        scheduled_minutes:
+          type: integer
+        is_active:
+          type: boolean
+    CompanyCalendarInput:
+      type: object
+      required: [actor_user_id, work_date, day_type, name, is_workday]
+      properties:
+        actor_user_id:
+          type: integer
+        work_date:
+          type: string
+          format: date
+        day_type:
+          $ref: "#/components/schemas/DayType"
+        name:
+          type: string
+        is_workday:
+          type: boolean
+        note:
+          type: string
+          nullable: true
+    CompanyCalendarPatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        work_date:
+          type: string
+          format: date
+        day_type:
+          $ref: "#/components/schemas/DayType"
+        name:
+          type: string
+        is_workday:
+          type: boolean
+        note:
+          type: string
+          nullable: true
+    CompanyCalendar:
+      type: object
+      required: [id, work_date, day_type, day_type_label, name, is_workday, note]
+      properties:
+        id:
+          type: integer
+        work_date:
+          type: string
+          format: date
+        day_type:
+          $ref: "#/components/schemas/DayType"
+        day_type_label:
+          type: string
+        name:
+          type: string
+        is_workday:
+          type: boolean
+        note:
+          type: string
+          nullable: true
+    WorkCategoryInput:
+      type: object
+      required: [actor_user_id, name]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    WorkCategoryPatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    WorkCategory:
+      type: object
+      required: [id, name, sort_order, is_active]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    InventoryLocationInput:
+      type: object
+      required: [actor_user_id, code, name]
+      properties:
+        actor_user_id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    InventoryLocationPatch:
+      type: object
+      required: [actor_user_id]
+      properties:
+        actor_user_id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    InventoryLocation:
+      type: object
+      required: [id, code, name, sort_order, is_active]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+
+    AuditLog:
+      type: object
+      required:
+        - id
+        - actor_user_id
+        - actor_name
+        - action
+        - target_type
+        - target_id
+        - before_json
+        - after_json
+        - ip_address
+        - user_agent
+        - created_at
+      properties:
+        id:
+          type: integer
+        actor_user_id:
+          type: integer
+        actor_name:
+          type: string
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: integer
+          nullable: true
+        before_json:
+          type: object
+          additionalProperties: true
+          nullable: true
+        after_json:
+          type: object
+          additionalProperties: true
+          nullable: true
+        ip_address:
+          type: string
+          nullable: true
+        user_agent:
+          type: string
+          nullable: true
+        created_at:
+          type: string
